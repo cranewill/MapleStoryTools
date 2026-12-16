@@ -22,3 +22,6 @@ dist/
 # 注意：以下内容故意入库，是项目的核心资产，不要加到忽略列表
 #   assets/raw/        参考截图（模板来源）
 #   assets/debug/      探针可视化输出（用于对照验证结论）
+
+# 工具自动生成的临时索引
+assets/.genoffice-assets.json
