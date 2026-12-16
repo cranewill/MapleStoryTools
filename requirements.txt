@@ -1,0 +1,19 @@
+# 运行环境依赖
+# 说明：本机需用 /opt/homebrew/bin/python3.9 建 venv（默认 python3 无 pip）
+#   python3.9 -m venv .venv
+#   .venv/bin/python -m pip install -r requirements.txt
+
+# 图像处理与检测
+opencv-python-headless>=4.8,<5
+numpy>=1.24,<2
+
+# 界面
+PySide6>=6.5,<7
+
+# Windows 平台专用（非 Windows 安装会失败，故用环境标记隔离）
+pywin32>=306; sys_platform == "win32"
+windows-capture>=1.2; sys_platform == "win32"   # Windows Graphics Capture (WGC) 后端
+dxcam>=0.0.5; sys_platform == "win32"           # Desktop Duplication 后端
+
+# OCR（仅 L3 可选层使用，初期不启用）
+# pytesseract>=0.3.10

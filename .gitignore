@@ -1,0 +1,24 @@
+# 虚拟环境
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# SeaWork / 编辑器
+.seaharness/
+.vscode/
+.idea/
+.DS_Store
+
+# 运行时产物（这些体积大且可重生成，不入库）
+logs/
+recordings/
+assets/templates/generated/
+build/
+dist/
+*.spec
+
+# 注意：以下内容故意入库，是项目的核心资产，不要加到忽略列表
+#   assets/raw/        参考截图（模板来源）
+#   assets/debug/      探针可视化输出（用于对照验证结论）
