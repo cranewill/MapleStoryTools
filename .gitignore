@@ -18,6 +18,7 @@ assets/templates/generated/
 build/
 dist/
 *.spec
+!build.spec
 
 # 注意：以下内容故意入库，是项目的核心资产，不要加到忽略列表
 #   assets/raw/        参考截图（模板来源）
@@ -29,3 +30,7 @@ assets/.genoffice-assets.json
 # 运行产物
 exports/
 config/
+
+# 打包产物
+build/
+dist/

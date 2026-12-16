@@ -11,6 +11,7 @@ numpy>=1.24,<2
 PySide6-Essentials>=6.5,<7
 
 # Windows 平台专用（非 Windows 安装会失败，故用环境标记隔离）
+psutil>=5.9                    # 枚举进程名要用；不声明会导致打包后"选窗口"丢进程名
 pywin32>=306; sys_platform == "win32"
 windows-capture>=1.2; sys_platform == "win32"   # Windows Graphics Capture (WGC) 后端
 dxcam>=0.0.5; sys_platform == "win32"           # Desktop Duplication 后端
