@@ -401,12 +401,25 @@ class MainWindow(QMainWindow):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignRight)
 
+        self.sp_locate = QDoubleSpinBox()
+        self.sp_locate.setRange(0.3, 1.0)
+        self.sp_locate.setSingleStep(0.01)
+        self.sp_locate.setDecimals(3)
+        self.sp_locate.setValue(self.cfg.locate_min_score)
+        self.sp_locate.setToolTip(
+            "主判据：内容定位分（对地图颜色免疫）。\n"
+            "实测：有弹窗 >=0.89，无弹窗 <=0.32。")
+        form.addRow("定位阈值", self.sp_locate)
+
         self.sp_match = QDoubleSpinBox()
-        self.sp_match.setRange(0.3, 1.0)
+        self.sp_match.setRange(0.2, 1.0)
         self.sp_match.setSingleStep(0.01)
         self.sp_match.setDecimals(3)
         self.sp_match.setValue(self.cfg.match_threshold)
-        form.addRow("匹配阈值", self.sp_match)
+        self.sp_match.setToolTip(
+            "辅助判据：整窗归一化匹配。\n"
+            "对裁剪精度敏感，仅用于压制误报。")
+        form.addRow("整窗确认阈值", self.sp_match)
 
         self.sp_alarm = QDoubleSpinBox()
         self.sp_alarm.setRange(0.3, 1.0)
@@ -441,8 +454,8 @@ class MainWindow(QMainWindow):
 
         lay.addLayout(form)
 
-        for wdg in (self.sp_match, self.sp_alarm, self.sp_confirm,
-                    self.sp_fps, self.sp_green):
+        for wdg in (self.sp_locate, self.sp_match, self.sp_alarm,
+                    self.sp_confirm, self.sp_fps, self.sp_green):
             wdg.valueChanged.connect(self._apply_params)
         self.chk_gate.toggled.connect(self._apply_params)
         self.chk_framegate.toggled.connect(self._apply_params)
@@ -709,9 +722,9 @@ class MainWindow(QMainWindow):
 
         loc = f" panel={res.panel_bbox}" if res.panel_bbox else ""
         self.lbl_detail.setText(
-            f"stage={res.stage}  match={res.match_score:.4f}  "
-            f"green={res.green_count}  score={res.score:.4f}  "
-            f"{res.elapsed_ms:.1f}ms{loc}\n{res.reason}")
+            f"stage={res.stage}  locate={res.locate_score:.4f}  "
+            f"match={res.match_score:.4f}  green={res.green_count}  "
+            f"score={res.score:.4f}  {res.elapsed_ms:.1f}ms{loc}\n{res.reason}")
         self._last_hit_result = res
 
     def on_alarm(self, res: DetectionResult):
@@ -721,6 +734,7 @@ class MainWindow(QMainWindow):
             self.lbl_alarms.setText(f"报警 {self._alarm_count} 次")
             self.btn_ack.setEnabled(True)
             self._log(f"⚠ 检测到测谎窗口！score={res.score:.3f} "
+                      f"locate={res.locate_score:.3f} "
                       f"match={res.match_score:.3f} green={res.green_count}")
             if self.chk_autosave.isChecked():
                 self._auto_save(res)
@@ -774,6 +788,7 @@ class MainWindow(QMainWindow):
     # ---------------- 参数 ----------------
     def _apply_params(self):
         c = self.cfg
+        c.locate_min_score = self.sp_locate.value()
         c.match_threshold = self.sp_match.value()
         c.alarm_threshold = self.sp_alarm.value()
         c.confirm_frames = self.sp_confirm.value()
@@ -786,6 +801,7 @@ class MainWindow(QMainWindow):
 
     def _reset_params(self):
         d = DetectorConfig()
+        self.sp_locate.setValue(d.locate_min_score)
         self.sp_match.setValue(d.match_threshold)
         self.sp_alarm.setValue(d.alarm_threshold)
         self.sp_confirm.setValue(d.confirm_frames)
