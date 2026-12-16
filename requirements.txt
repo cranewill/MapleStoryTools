@@ -8,7 +8,7 @@ opencv-python-headless>=4.8,<5
 numpy>=1.24,<2
 
 # 界面
-PySide6>=6.5,<7
+PySide6-Essentials>=6.5,<7
 
 # Windows 平台专用（非 Windows 安装会失败，故用环境标记隔离）
 pywin32>=306; sys_platform == "win32"

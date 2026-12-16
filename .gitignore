@@ -25,3 +25,7 @@ dist/
 
 # 工具自动生成的临时索引
 assets/.genoffice-assets.json
+
+# 运行产物
+exports/
+config/

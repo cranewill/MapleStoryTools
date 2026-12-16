@@ -277,13 +277,42 @@ MapleStoryTools/
 │   ├── make_overlay.py           # 生成可视化证据
 │   ├── probe_capture.py          # 【Windows】捕获能力探测器（M0-W）
 │   └── pick_window.py            # 【Windows】窗口选择器交互原型（§4.2）
-├── src/                          # 正式代码（待建）
-│   ├── capture/                  #   捕获后端（抽象 + Windows 实现）
-│   ├── detector/                 #   检测流水线
-│   ├── ui/                       #   PySide6 界面
-│   └── app.py                    #   入口
-└── docs/                         # 设计文档、调研记录
+├── run.py                        # 一键启动 GUI
+├── src/                          # 正式代码
+│   ├── detector/core.py          #   检测核心（Template/Detector/状态机）
+│   ├── capture/
+│   │   ├── frame_source.py       #   帧源抽象 + 5 种实现（离线/合成/窗口）
+│   │   └── win_capture.py        #   Windows 捕获后端（延迟导入）
+│   ├── app/
+│   │   ├── engine.py             #   CaptureThread：子线程检测引擎
+│   │   ├── notifier.py           #   报警音（内置合成音，无需素材）
+│   │   ├── paths.py              #   路径常量
+│   │   └── main.py               #   入口 + 深色主题
+│   └── ui/
+│       └── main_window.py        #   主窗口 + 窗口选择对话框
+├── tests/
+│   └── test_detector_offline.py  # 38 项离线回归测试
+└── docs/                         # 设计文档、里程碑报告
+    ├── HANDOFF.md                #   换机接手说明
+    └── M1-UI.md                  #   M1 完成报告
 ```
+
+### 运行
+
+```bash
+# 启动 GUI（macOS / Windows 通用）
+.venv/bin/python run.py            # macOS
+.venv\Scripts\python run.py        # Windows
+
+# 跑离线回归测试（不需要游戏）
+.venv/bin/python tests/test_detector_offline.py
+```
+
+首次启动后：
+
+1. 「帧源」页选「离线 · 单张图片」，点「测谎整窗图」快捷按钮；
+2. 点「开始监控」→ 应在 1 秒内进入「警报！」并响铃；
+3. 「统计 / 存档」页可看分数分布与自动存档记录。
 
 ### 环境重建（换机器时照抄）
 
@@ -307,7 +336,7 @@ python3.9 -m venv .venv
 | -------- | --------------------------- | ------- | --------------- |
 | **M0**   | 素材验证：模板匹配可行性 + 特征调研         | macOS   | ✅ **已完成**       |
 | **M0-W** | 捕获能力探测（哪种方式能拿到真实画面）         | Windows | 🟡 **脚本已就绪**，待 Windows 实跑 |
-| **M1**   | UI 骨架 + 离线模式（喂图片/视频跑完整流水线）  | macOS   | ⬜ 待开工           |
+| **M1**   | UI 骨架 + 离线模式（喂图片/视频跑完整流水线）  | macOS   | ✅ **已完成**（见 docs/M1-UI.md） |
 | **M2**   | 接入真实捕获 + 检测 + 报警；分数统计 + 调阈值 | Windows | ⬜               |
 | **M3**   | 环形缓冲存档、触发日志、托盘、配置持久化        | 两端      | ⬜               |
 | **M4**   | PyInstaller 打包单文件 exe、开机自启  | Windows | ⬜               |
