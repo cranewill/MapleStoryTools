@@ -34,3 +34,7 @@ config/
 # 打包产物
 build/
 dist/
+
+# Web 构建产物（含 7.6MB opencv.js，不入库）
+web/dist/
+web/opencv.js

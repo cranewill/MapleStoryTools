@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冒险岛测谎监控助手</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a1f26;
+    --panel2: #222831;
+    --border: #2d3640;
+    --text: #e6edf3;
+    --dim: #8b949e;
+    --green: #3fb950;
+    --red: #f85149;
+    --amber: #d29922;
+    --blue: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 10px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+  }
+  .topbar {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel); border-radius: 8px;
+    padding: 8px 14px; margin-bottom: 8px;
+  }
+  .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #6b7280; transition: background .2s;
+  }
+  .dot.alarm { background: var(--red); animation: pulse .6s infinite; }
+  .dot.candidate { background: var(--amber); }
+  .dot.cooldown { background: var(--blue); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  .state { font-size: 15px; font-weight: 600; min-width: 76px; }
+  .score {
+    margin-left: auto; font-family: Menlo, Consolas, monospace;
+    background: #0d1117; padding: 4px 12px; border-radius: 6px;
+    font-size: 18px; font-weight: 700; color: var(--dim);
+    min-width: 92px; text-align: center;
+    border: 2px solid transparent;
+  }
+  .score.hit { color: #ffb4ae; background: #3d1418; border-color: var(--red); }
+  .score.warn { color: #f0d075; background: #3d2f0b; border-color: var(--amber); }
+  .alarms { font-weight: 600; color: var(--dim); }
+  button {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 14px; cursor: pointer; font-size: 13px;
+    font-family: inherit; transition: all .15s;
+  }
+  button:hover:not(:disabled) { background: #2d3640; border-color: #3d4854; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary {
+    background: var(--green); border-color: var(--green);
+    color: #04120a; font-weight: 700;
+  }
+  button.primary:hover:not(:disabled) { background: #4ac95c; }
+  button.danger {
+    background: var(--red); border-color: var(--red);
+    color: #1a0505; font-weight: 700;
+  }
+  button.danger:hover:not(:disabled) { background: #ff6b62; }
+  button.ack {
+    background: var(--blue); border-color: var(--blue);
+    color: #04101f; font-weight: 700;
+  }
+  .main { display: flex; gap: 8px; align-items: flex-start; }
+  .left { flex: 1 1 auto; min-width: 0; }
+  .right { flex: 0 0 340px; }
+  .card {
+    background: var(--panel); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .card h3 {
+    margin: 0 0 8px; font-size: 12px; font-weight: 600;
+    color: var(--dim); text-transform: uppercase; letter-spacing: .5px;
+  }
+  #previewWrap {
+    position: relative; background: #05080c; border-radius: 6px;
+    overflow: hidden; min-height: 300px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #preview { display: block; max-width: 100%; max-height: 62vh; }
+  #overlay {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+  .placeholder {
+    color: #4b5563; text-align: center; padding: 40px 20px;
+    line-height: 1.9; font-size: 13px;
+  }
+  .placeholder code {
+    background: var(--panel2); padding: 2px 6px; border-radius: 4px;
+    color: var(--blue); font-size: 12px;
+  }
+  .meta {
+    font-family: Menlo, Consolas, monospace; font-size: 11px;
+    color: var(--dim); margin-top: 6px; word-break: break-all;
+    line-height: 1.6; white-space: pre-wrap;
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+  label.f { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  input[type=range] { flex: 1; accent-color: var(--green); }
+  input[type=number] {
+    background: #0d1117; color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 3px 6px; width: 62px;
+    font-family: Menlo, monospace; font-size: 12px;
+  }
+  .val { font-family: Menlo, monospace; color: var(--text); min-width: 44px; text-align: right; }
+  #log {
+    background: #05080c; border-radius: 6px; padding: 8px 10px;
+    font-family: Menlo, Consolas, monospace; font-size: 11px;
+    height: 148px; overflow-y: auto; line-height: 1.65;
+  }
+  #log .t { color: #4b5563; }
+  #log .ok { color: var(--green); }
+  #log .warn { color: var(--amber); }
+  #log .err { color: var(--red); }
+  #log .info { color: var(--blue); }
+  .stats { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .stats td { padding: 2px 0; }
+  .stats td:last-child {
+    text-align: right; font-family: Menlo, monospace; color: var(--blue);
+  }
+  .hint {
+    font-size: 11px; color: #6b7280; line-height: 1.7;
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+  }
+  .hint b { color: var(--amber); }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 10px;
+    font-size: 10px; font-weight: 600; vertical-align: middle;
+  }
+  .badge.on { background: #1a3a22; color: var(--green); }
+  .badge.off { background: #3d1f1f; color: var(--red); }
+  #loading {
+    position: fixed; inset: 0; background: rgba(15,20,25,.97);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; z-index: 999; gap: 16px;
+  }
+  #loading .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--green); border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading .msg { color: var(--dim); font-size: 13px; }
+  .fileRow { display: flex; gap: 8px; align-items: center; }
+  .fileRow input[type=text] {
+    flex: 1; background: #0d1117; color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 5px 8px; font-size: 12px; min-width: 0;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="msg" id="loadMsg">正在加载 OpenCV.js（约 10MB）…</div>
+</div>
+
+<div class="topbar">
+  <div class="dot" id="dot"></div>
+  <div class="state" id="stateText">空闲</div>
+  <div class="score" id="scoreBig">--</div>
+  <div class="alarms" id="alarmCount">报警 0 次</div>
+  <button class="primary" id="btnToggle">▶ 开始监控</button>
+  <button class="ack" id="btnAck" disabled>✓ 我已处理</button>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="card">
+      <h3>实时画面 <span id="srcBadge" class="badge off">未连接</span></h3>
+      <div id="previewWrap">
+        <div class="placeholder" id="placeholder">
+          点击右上角 <code>开始监控</code>，<br>
+          在弹出的窗口选择器里选中游戏窗口。<br><br>
+          <span style="color:#6b7280;font-size:12px">
+            提示：弹窗里选「窗口」标签页，再点游戏窗口。<br>
+            不要选「整个屏幕」，那样会把浏览器自己也拍进去。<br>
+            若列表里看不到游戏，选「整个屏幕」也能用，但要保证游戏窗口在屏幕上可见。
+          </span>
+        </div>
+        <canvas id="preview" style="display:none"></canvas>
+        <canvas id="overlay" style="display:none"></canvas>
+      </div>
+      <div class="meta" id="meta">—</div>
+    </div>
+
+    <div class="card">
+      <h3>事件日志</h3>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <h3>检测参数</h3>
+      <div class="row">
+        <label class="f">定位阈值</label>
+        <input type="range" id="rLocate" min="0.30" max="0.95" step="0.01" value="0.60">
+        <span class="val" id="vLocate">0.60</span>
+      </div>
+      <div class="row">
+        <label class="f">报警阈值</label>
+        <input type="range" id="rAlarm" min="0.50" max="0.99" step="0.01" value="0.75">
+        <span class="val" id="vAlarm">0.75</span>
+      </div>
+      <div class="row">
+        <label class="f">采样 FPS</label>
+        <input type="range" id="rFps" min="1" max="10" step="1" value="4">
+        <span class="val" id="vFps">4</span>
+      </div>
+      <div class="row">
+        <label class="f">搜索基准宽度</label>
+        <input type="range" id="rBase" min="200" max="640" step="20" value="320">
+        <span class="val" id="vBase">320</span>
+      </div>
+      <div class="row">
+        <label class="f">连续确认帧</label>
+        <input type="number" id="nConfirm" value="2" min="1" max="10">
+      </div>
+      <div class="hint">
+        当前算法实测：正向 <b>0.81</b> / 负向 <b>0.08</b><br>
+        基准宽度越小越快，但精度略降。
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>报警方式</h3>
+      <div class="row">
+        <label class="f"><input type="checkbox" id="cSound" checked> 播放警报音</label>
+      </div>
+      <div class="row">
+        <label class="f"><input type="checkbox" id="cFlash" checked> 页面闪烁</label>
+      </div>
+      <div class="row">
+        <label class="f"><input type="checkbox" id="cNotify" checked> 桌面通知</label>
+      </div>
+      <div class="row">
+        <button id="btnTestAlarm" style="width:100%">测试报警效果</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>本次统计</h3>
+      <table class="stats">
+        <tr><td>总帧数</td><td id="sFrames">0</td></tr>
+        <tr><td>命中帧</td><td id="sHits">0</td></tr>
+        <tr><td>报警次数</td><td id="sAlarms">0</td></tr>
+        <tr><td>最高分</td><td id="sMax">0.000</td></tr>
+        <tr><td>P99</td><td id="sP99">0.000</td></tr>
+        <tr><td>平均耗时</td><td id="sMs">0 ms</td></tr>
+        <tr><td>实际 FPS</td><td id="sFps">0</td></tr>
+        <tr><td>运行时长</td><td id="sUptime">0s</td></tr>
+      </table>
+      <div class="hint">
+        正常玩一段时间后看「最高分」。<br>
+        如果最高分只有 0.3~0.5，说明阈值可调低更安全。
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>离线测试</h3>
+      <input type="file" id="fileImg" accept="image/*" style="display:none">
+      <button id="btnPickImg" style="width:100%">选择截图测试</button>
+      <div class="hint">
+        不需要游戏也能验证检测逻辑。选一张测谎窗口截图，
+        工具会显示定位分与匹配分。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="opencv.js"></script>
+<script src="detector.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ================= 状态 =================
+  const S = {
+    cvReady: false,
+    stream: null,
+    video: null,
+    detector: null,
+    running: false,
+    timer: null,
+    state: 'IDLE',
+    alarmActive: false,
+    frames: 0, hits: 0, alarms: 0,
+    scores: [],
+    streak: 0,
+    confirmFrames: 2,
+    cooldownUntil: 0,
+    startedAt: 0,
+    msSum: 0,
+    lastFrameAt: 0,
+    fpsSamples: [],
+    ac: null,          // AudioContext
+    alarmOsc: null,
+    flashTimer: null,
+    flashOn: false,
+    lastResult: null,
+    tplFull: null,
+    tplSamp: null,
+  };
+
+  const $ = id => document.getElementById(id);
+  const logEl = $('log');
+
+  function log(msg, cls) {
+    const t = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    const div = document.createElement('div');
+    div.innerHTML = `<span class="t">[${t}]</span> <span class="${cls || 'info'}">${msg}</span>`;
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+    while (logEl.childElementCount > 300) logEl.removeChild(logEl.firstChild);
+  }
+
+  // ================= 模板加载 =================
+  // 模板以 base64 PNG 内嵌在 HTML 里，避免依赖外部文件
+  const TPL_FULL_B64 = '__TPL_FULL__';
+  const TPL_SAMP_B64 = '__TPL_SAMP__';
+
+  function b64ToImage(b64) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = 'data:image/png;base64,' + b64;
+    });
+  }
+
+  function imageToGrayMat(img) {
+    const cv = window.cv;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const rgba = cv.imread(c);
+    const gray = new cv.Mat();
+    cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+    rgba.delete();
+    return gray;
+  }
+
+  async function init() {
+    const msg = $('loadMsg');
+    msg.textContent = '正在初始化 OpenCV.js…';
+
+    // OpenCV.js 通过 Module 异步初始化
+    await new Promise((resolve, reject) => {
+      const tick = () => {
+        if (window.cv && window.cv.Mat) return resolve();
+        if (window.cv && window.cv.onRuntimeInitialized !== undefined) {
+          const prev = window.cv.onRuntimeInitialized;
+          window.cv.onRuntimeInitialized = () => { if (prev) prev(); resolve(); };
+          return;
+        }
+        if (window.cv && typeof window.cv.then === 'function') {
+          window.cv.then(m => { window.cv = m; resolve(); });
+          return;
+        }
+        setTimeout(tick, 60);
+      };
+      tick();
+      setTimeout(() => reject(new Error('OpenCV.js 加载超时')), 60000);
+    });
+    S.cvReady = true;
+
+    msg.textContent = '正在加载识别模板…';
+    try {
+      const [imgFull, imgSamp] = await Promise.all([
+        b64ToImage(TPL_FULL_B64), b64ToImage(TPL_SAMP_B64),
+      ]);
+      S.tplFull = imageToGrayMat(imgFull);
+      S.tplSamp = imageToGrayMat(imgSamp);
+    } catch (e) {
+      msg.textContent = '模板加载失败：' + e.message;
+      return;
+    }
+
+    S.detector = new DetectorWeb(window.cv, S.tplFull, S.tplSamp, {});
+    $('loading').style.display = 'none';
+    log(`OpenCV.js 就绪，模板 ${S.tplFull.cols}×${S.tplFull.rows} / ${S.tplSamp.cols}×${S.tplSamp.rows}`, 'ok');
+    log('点击「开始监控」并在弹窗中选择游戏窗口', 'info');
+
+    // URL 自动测试：?autotest=图片URL 或 ?autotest=/test/xxx.png
+    const q = new URLSearchParams(location.search);
+    const at = q.get('autotest');
+    if (at) await runAutoTest(at);
+  }
+
+  /** 自动测试模式：加载指定图片并输出检测结果（供调试/回归用） */
+  async function runAutoTest(src) {
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i); i.onerror = () => rej(new Error('图片加载失败: ' + src));
+        i.src = src;
+      });
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+
+      const t0 = performance.now();
+      const r = S.detector.detect(c);
+      const ms = performance.now() - t0;
+
+      const pv = $('preview'), ov = $('overlay');
+      const MAXW = 900, sc = Math.min(1, MAXW / c.width);
+      pv.width = Math.round(c.width * sc); pv.height = Math.round(c.height * sc);
+      ov.width = pv.width; ov.height = pv.height;
+      pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height);
+      $('placeholder').style.display = 'none';
+      pv.style.display = 'block'; ov.style.display = 'block';
+
+      const ctx = ov.getContext('2d');
+      ctx.clearRect(0, 0, ov.width, ov.height);
+      if (r.bbox) {
+        const [x, y, w, h] = r.bbox;
+        ctx.strokeStyle = r.hit ? '#f85149' : '#3fb950';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x * sc, y * sc, w * sc, h * sc);
+      }
+
+      $('scoreBig').textContent = r.score.toFixed(3);
+      $('scoreBig').className = 'score' + (r.hit ? ' hit' : '');
+      $('meta').textContent = [
+        `自动测试: ${src}  (${c.width}x${c.height})`,
+        `以上 ${r.hit ? '命中' : '未命中'}  locate=${r.locate.toFixed(4)} ` +
+        `match=${r.match.toFixed(4)} green=${r.green} score=${r.score.toFixed(4)} ${ms.toFixed(1)}ms`,
+        `bbox=${r.bbox ? r.bbox.join(',') : '无'}`,
+        r.reason,
+        '',
+        'AUTOTEST_RESULT ' + JSON.stringify({
+          src, hit: r.hit, locate: +r.locate.toFixed(4),
+          match: +r.match.toFixed(4), green: r.green,
+          score: +r.score.toFixed(4), bbox: r.bbox, ms: +ms.toFixed(1),
+        }),
+      ].join('\n');
+      log(`自动测试 ${src}: ${r.hit ? '命中' : '未命中'}（定位 ${r.locate.toFixed(3)} / 匹配 ${r.match.toFixed(3)}）`,
+          r.hit ? 'ok' : 'warn');
+    } catch (e) {
+      $('meta').textContent = '自动测试失败: ' + e.message;
+      log('自动测试失败: ' + e.message, 'err');
+    }
+  }
+
+  // ================= 屏幕捕获 =================
+  async function startCapture() {
+    try {
+      S.stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 10, max: 15 } },
+        audio: false,
+      });
+    } catch (e) {
+      if (e.name === 'NotAllowedError') {
+        log('已取消窗口选择', 'warn');
+      } else {
+        log('捕获失败：' + e.message, 'err');
+      }
+      return false;
+    }
+
+    const v = document.createElement('video');
+    v.srcObject = S.stream;
+    v.muted = true;
+    await v.play();
+    S.video = v;
+
+    const track = S.stream.getVideoTracks()[0];
+    track.addEventListener('ended', () => {
+      log('捕获已停止（用户停止共享或窗口关闭）', 'warn');
+      stopMonitor();
+    });
+
+    const settings = track.getSettings();
+    log(`已捕获：${track.label || '窗口'} ${settings.width || '?'}×${settings.height || '?'}`, 'ok');
+    $('srcBadge').textContent = '已连接';
+    $('srcBadge').className = 'badge on';
+    $('placeholder').style.display = 'none';
+    $('preview').style.display = 'block';
+    $('overlay').style.display = 'block';
+    return true;
+  }
+
+  // ================= 检测循环 =================
+  function loop() {
+    if (!S.running || !S.video || S.video.readyState < 2) return;
+
+    const v = S.video;
+    const pv = $('preview');
+    const ov = $('overlay');
+    const vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw || !vh) return;
+
+    // 预览尺寸：限制最大宽，保持比例
+    const MAXW = 900;
+    const scale = Math.min(1, MAXW / vw);
+    const cw = Math.round(vw * scale), ch = Math.round(vh * scale);
+    if (pv.width !== cw || pv.height !== ch) {
+      pv.width = cw; pv.height = ch;
+      ov.width = cw; ov.height = ch;
+    }
+    const ctx = pv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, cw, ch);
+
+    // 检测用原始分辨率（避免预览缩放影响识别）
+    let work = S.work;
+    if (!work) {
+      work = document.createElement('canvas');
+      S.work = work;
+    }
+    if (work.width !== vw || work.height !== vh) {
+      work.width = vw; work.height = vh;
+    }
+    const wctx = work.getContext('2d', { willReadFrequently: true });
+    wctx.drawImage(v, 0, 0, vw, vh);
+
+    const r = S.detector.detect(work);
+    S.lastResult = r;
+    onResult(r, scale);
+  }
+
+  function onResult(r, scale) {
+    S.frames++;
+    S.msSum += r.elapsed;
+
+    if (r.locate > 0) {
+      S.scores.push(Math.max(r.locate, r.match));
+      if (S.scores.length > 4000) S.scores.shift();
+    }
+    if (r.hit) S.hits++;
+
+    // 状态机
+    const now = Date.now();
+    if (S.state === 'COOLDOWN') {
+      if (now >= S.cooldownUntil) { setState('IDLE'); }
+      else { render(r); return; }
+    }
+    if (S.state === 'ALARM') {
+      if (now - S.alarmSince > 60000) { setState('COOLDOWN'); S.cooldownUntil = now + 60000; }
+      else { render(r); return; }
+    }
+
+    if (r.hit) {
+      S.streak++;
+      if (S.state === 'IDLE') setState('CANDIDATE');
+      if (S.streak >= S.confirmFrames) {
+        setState('ALARM');
+        S.alarmSince = now;
+        S.alarms++;
+        triggerAlarm(r);
+      }
+    } else {
+      S.streak = 0;
+      if (S.state === 'CANDIDATE') setState('IDLE');
+    }
+    render(r);
+  }
+
+  function render(r) {
+    const pv = $('preview'), ov = $('overlay');
+    const scale = pv.width / (r.frameShape[0] || 1);
+
+    // 叠加检测框
+    const ctx = ov.getContext('2d');
+    ctx.clearRect(0, 0, ov.width, ov.height);
+    if (r.bbox) {
+      const [x, y, w, h] = r.bbox;
+      ctx.strokeStyle = r.hit ? '#f85149' : '#3fb950';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x * scale, y * scale, w * scale, h * scale);
+    }
+
+    // 顶部信息条
+    ctx.fillStyle = 'rgba(0,0,0,.72)';
+    ctx.fillRect(0, 0, Math.min(ov.width, 560), 22);
+    ctx.fillStyle = r.hit ? '#ffb4ae' : '#8b949e';
+    ctx.font = '12px Menlo, Consolas, monospace';
+    ctx.fillText(
+      `${r.hit ? 'HIT' : '-'} locate=${r.locate.toFixed(3)} match=${r.match.toFixed(3)} ` +
+      `green=${r.green} ${r.elapsed.toFixed(1)}ms`, 6, 15);
+
+    // 分数大字
+    const sb = $('scoreBig');
+    const th = parseFloat($('rAlarm').value);
+    sb.textContent = r.score.toFixed(3);
+    sb.className = 'score' + (r.hit ? ' hit' : (r.score >= th ? ' warn' : ''));
+
+    const loc = r.bbox ? `  bbox=(${r.bbox.join(',')})` : '';
+    $('meta').textContent =
+      `stage=${r.stage}  定位=${r.locate.toFixed(4)}  匹配=${r.match.toFixed(4)}  ` +
+      `绿圆=${r.green}  综合=${r.score.toFixed(4)}  耗时=${r.elapsed.toFixed(1)}ms${loc}\n${r.reason}`;
+
+    updateStats();
+  }
+
+  function updateStats() {
+    $('sFrames').textContent = S.frames;
+    $('sHits').textContent = S.hits;
+    $('sAlarms').textContent = S.alarms;
+    const sorted = S.scores.slice().sort((a, b) => a - b);
+    if (sorted.length) {
+      $('sMax').textContent = sorted[sorted.length - 1].toFixed(3);
+      const i = Math.min(sorted.length - 1, Math.round(0.99 * (sorted.length - 1)));
+      $('sP99').textContent = sorted[i].toFixed(3);
+    }
+    $('sMs').textContent = S.frames ? (S.msSum / S.frames).toFixed(1) + ' ms' : '0 ms';
+
+    const now = Date.now();
+    if (S.startedAt) {
+      const secs = (now - S.startedAt) / 1000;
+      $('sUptime').textContent = secs < 60 ? secs.toFixed(0) + 's'
+        : Math.floor(secs / 60) + 'm' + Math.round(secs % 60) + 's';
+      $('sFps').textContent = secs > 1 ? (S.frames / secs).toFixed(1) : '0';
+    }
+    $('alarmCount').textContent = `报警 ${S.alarms} 次`;
+  }
+
+  function setState(st) {
+    S.state = st;
+    const dot = $('dot'), txt = $('stateText');
+    dot.className = 'dot';
+    const names = { IDLE: '空闲', CANDIDATE: '候选', ALARM: '警报！', COOLDOWN: '冷却' };
+    txt.textContent = names[st] || st;
+    if (st === 'ALARM') dot.classList.add('alarm');
+    else if (st === 'CANDIDATE') dot.classList.add('candidate');
+    else if (st === 'COOLDOWN') dot.classList.add('cooldown');
+    $('btnAck').disabled = st !== 'ALARM' && st !== 'CANDIDATE';
+  }
+
+  // ================= 报警 =================
+  function ensureAudio() {
+    if (!S.ac) {
+      try { S.ac = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { return null; }
+    }
+    if (S.ac.state === 'suspended') S.ac.resume();
+    return S.ac;
+  }
+
+  function playAlarmTone() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(660, now + 0.15);
+    osc.frequency.setValueAtTime(880, now + 0.3);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
+
+  function triggerAlarm(r) {
+    log(`⚠ 检测到测谎窗口！定位 ${r.locate.toFixed(3)} / 匹配 ${r.match.toFixed(3)} / 综合 ${r.score.toFixed(3)}`, 'err');
+
+    if ($('cSound').checked) {
+      playAlarmTone();
+      S.alarmBeep = setInterval(playAlarmTone, 700);
+    }
+    if ($('cFlash').checked) {
+      let on = false;
+      S.flashTimer = setInterval(() => {
+        on = !on;
+        document.body.style.background = on ? '#3d1418' : 'var(--bg)';
+      }, 400);
+    }
+    if ($('cNotify').checked && window.Notification) {
+      if (Notification.permission === 'granted') {
+        new Notification('测谎窗口出现！', {
+          body: '请立即回到游戏完成测谎',
+          tag: 'maple-lie-detect',
+          requireInteraction: true,
+        });
+      } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission();
+      }
+    }
+    document.title = '⚠ 测谎！测谎！ — 冒险岛测谎监控助手';
+  }
+
+  function clearAlarm() {
+    if (S.alarmBeep) { clearInterval(S.alarmBeep); S.alarmBeep = null; }
+    if (S.flashTimer) { clearInterval(S.flashTimer); S.flashTimer = null; }
+    document.body.style.background = 'var(--bg)';
+    document.title = '冒险岛测谎监控助手';
+  }
+
+  // ================= 控制 =================
+  async function startMonitor() {
+    if (!S.cvReady || !S.detector) {
+      log('OpenCV.js 尚未就绪', 'warn');
+      return;
+    }
+    if (!S.stream) {
+      const ok = await startCapture();
+      if (!ok) return;
+    }
+    if (!S.running) {
+      S.running = true;
+      S.startedAt = Date.now();
+      S.alarmActive = false;
+      setState('IDLE');
+      $('btnToggle').textContent = '■ 停止监控';
+      $('btnToggle').className = 'danger';
+      applyConfig();
+      S.timer = setInterval(loop, Math.round(1000 / parseFloat($('rFps').value)));
+      log('监控已启动', 'ok');
+    }
+  }
+
+  function stopMonitor() {
+    S.running = false;
+    if (S.timer) { clearInterval(S.timer); S.timer = null; }
+    clearAlarm();
+    if (S.stream) {
+      S.stream.getTracks().forEach(t => t.stop());
+      S.stream = null;
+    }
+    S.video = null;
+    setState('IDLE');
+    $('btnToggle').textContent = '▶ 开始监控';
+    $('btnToggle').className = 'primary';
+    $('srcBadge').textContent = '未连接';
+    $('srcBadge').className = 'badge off';
+    $('placeholder').style.display = 'block';
+    $('preview').style.display = 'none';
+    $('overlay').style.display = 'none';
+    log('监控已停止', 'warn');
+  }
+
+  function applyConfig() {
+    if (!S.detector) return;
+    S.detector.cfg.locateMin = parseFloat($('rLocate').value);
+    S.detector.cfg.alarmThreshold = parseFloat($('rAlarm').value);
+    S.detector.cfg.baseW = parseInt($('rBase').value, 10);
+    S.confirmFrames = parseInt($('nConfirm').value, 10) || 2;
+    S.detector.cfg.confirmFrames = S.confirmFrames;
+  }
+
+  // ================= 事件绑定 =================
+  function bind() {
+    $('btnToggle').onclick = () => {
+      if (S.running) stopMonitor(); else startMonitor();
+    };
+
+    $('btnAck').onclick = () => {
+      clearAlarm();
+      setState('COOLDOWN');
+      S.cooldownUntil = Date.now() + 60000;
+      S.streak = 0;
+      log('已确认处理，进入 60 秒冷却', 'info');
+    };
+
+    const bindRange = (id, valId, fn) => {
+      const el = $(id);
+      el.oninput = () => {
+        $(valId).textContent = id === 'rBase' || id === 'rFps'
+          ? el.value : parseFloat(el.value).toFixed(2);
+        if (fn) fn();
+        applyConfig();
+      };
+    };
+    bindRange('rLocate', 'vLocate');
+    bindRange('rAlarm', 'vAlarm');
+    bindRange('rBase', 'vBase');
+    bindRange('rFps', 'vFps', () => {
+      if (S.running) {
+        clearInterval(S.timer);
+        S.timer = setInterval(loop, Math.round(1000 / parseFloat($('rFps').value)));
+      }
+    });
+    $('nConfirm').onchange = applyConfig;
+
+    $('btnTestAlarm').onclick = () => {
+      triggerAlarm({ locate: 0.99, match: 0.99, score: 0.99 });
+      setTimeout(() => { clearAlarm(); if (S.state !== 'ALARM') setState('IDLE'); }, 3000);
+    };
+
+    // 离线图片测试
+    $('btnPickImg').onclick = () => $('fileImg').click();
+    $('fileImg').onchange = e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const r = S.detector.detect(c);
+
+        const pv = $('preview'), ov = $('overlay');
+        const MAXW = 900, sc = Math.min(1, MAXW / c.width);
+        pv.width = Math.round(c.width * sc); pv.height = Math.round(c.height * sc);
+        ov.width = pv.width; ov.height = pv.height;
+        pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height);
+        $('placeholder').style.display = 'none';
+        pv.style.display = 'block'; ov.style.display = 'block';
+
+        const ctx = ov.getContext('2d');
+        ctx.clearRect(0, 0, ov.width, ov.height);
+        if (r.bbox) {
+          const [x, y, w, h] = r.bbox;
+          ctx.strokeStyle = r.hit ? '#f85149' : '#3fb950';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x * sc, y * sc, w * sc, h * sc);
+        }
+        $('scoreBig').textContent = r.score.toFixed(3);
+        $('scoreBig').className = 'score' + (r.hit ? ' hit' : '');
+        $('meta').textContent =
+          `离线测试：${f.name}\n定位=${r.locate.toFixed(4)} 匹配=${r.match.toFixed(4)} ` +
+          `绿圆=${r.green} 综合=${r.score.toFixed(4)} 耗时=${r.elapsed.toFixed(1)}ms\n${r.reason}`;
+        log(`离线测试 ${f.name} → ${r.hit ? '命中' : '未命中'}（${r.reason}）`, r.hit ? 'ok' : 'warn');
+      };
+      img.src = URL.createObjectURL(f);
+    };
+
+    window.addEventListener('beforeunload', e => {
+      if (S.running) {
+        e.preventDefault();
+        e.returnValue = '监控进行中，确定离开吗？';
+      }
+    });
+  }
+
+  bind();
+  init().catch(e => {
+    $('loadMsg').textContent = '初始化失败：' + e.message;
+    console.error(e);
+  });
+})();
+</script>
+</body>
+</html>
