@@ -5,7 +5,7 @@
  *   1. 画面缩放到 baseW
  *   2. 多尺度搜索「示例图区」模板（8 档）
  *   3. 由命中位置反推整窗 bbox
- *      （示例区在整窗中的相对位置固定：x 0.194~0.811, y 0.672~0.886）
+ *      （示例区在整窗中的位置见 SAMP_REL）
  *   4. 整窗归一化确认
  *   5. 分档判定：定位分主判据，绿圆灰区兜底
  *
@@ -16,8 +16,10 @@
   'use strict';
 
   // ---- 常量 ----
-  const STD_W = 782, STD_H = 684;
-  const SAMP_REL = { x0: 0.194, x1: 0.811, y0: 0.672, y1: 0.886 };
+  const STD_W = 818, STD_H = 718;
+  // ref_samples 是 ref_full 中从 (154, 478) 开始的 510×158 区域。
+  const SAMP_REL = { x0: 154 / STD_W, x1: 664 / STD_W,
+                     y0: 478 / STD_H, y1: 636 / STD_H };
 
   const DEFAULT_CONFIG = {
     baseW: 320,
@@ -44,8 +46,8 @@
     constructor(cv, templateFull, templateSamples, cfg) {
       this.cv = cv;
       this.cfg = Object.assign({}, DEFAULT_CONFIG, cfg || {});
-      this.tplFullMat = templateFull;      // cv.Mat 灰度 782x684
-      this.tplSampMat = templateSamples;   // cv.Mat 灰度 482x146
+      this.tplFullMat = templateFull;      // 整窗灰度图
+      this.tplSampMat = templateSamples;   // 示例区灰度图
       this.tplSampW = templateSamples.cols;
       this.tplSampH = templateSamples.rows;
       this._cache = new Map();             // 尺寸 -> 缩放后的模板 Mat
